@@ -67,7 +67,7 @@
   <div class="card" id="s2">
     <div class="top">
       <div class="num" id="n2">2</div>
-      <div class="txt"><b>Join the Discord</b><span>Join the Xire Hub server for support, updates and giveaways.</span></div>
+      <div class="txt"><b>Join the Discord</b><span>Join the Xire Hub server for support, updates and giveaways. The invite automatically gives you the <b style="display:inline;color:#fbbf24">Blox Fruits</b> role and never expires.</span></div>
     </div>
     <a class="btn dc" id="b2" href="https://discord.gg/B9QBWEfGW3" target="_blank" rel="noopener">Join Discord</a>
     <div class="status" id="st2"></div>
@@ -80,7 +80,7 @@
     </div>
     <button class="btn" id="b3" disabled>Complete the 2 steps first</button>
     <div id="codeBox">
-      <code id="code">loadstring(game:HttpGet("https://pasteblox.com/raw/23tnrgcjjd"))()</code>
+      <code id="code"></code>
       <button class="btn ghost" id="copy" style="margin-top:10px">Copy Loadstring</button>
       <div class="ok" id="ok"></div>
       <div class="hint">Paste it into your executor, press Enter, and the menu opens. That's it - no key, no ads, always the latest version.</div>
@@ -91,43 +91,67 @@
 </div>
 <script>
 (function(){
-  var WAIT = 5;
+  var WAIT_MS = 8000;
+  var CODE_B64 = "bG9hZHN0cmluZyhnYW1lOkh0dHBHZXQoImh0dHBzOi8vcGFzdGVibG94LmNvbS9yYXcvMjN0bnJnY2pqZCIpKSgp";
   var done = {1:false,2:false};
-  try { done = JSON.parse(localStorage.getItem("xires_gate") || '{"1":false,"2":false}'); } catch(e){}
-  var timers = {};
+  try { done = JSON.parse(localStorage.getItem("xires_gate_v2") || '{"1":false,"2":false}'); } catch(e){}
+  var pending = {};
   var st1=document.getElementById("st1"), st2=document.getElementById("st2"),
       c1=document.getElementById("s1"), c2=document.getElementById("s2"),
       c3=document.getElementById("s3"), b3=document.getElementById("b3"),
       n1=document.getElementById("n1"), n2=document.getElementById("n2"), n3=document.getElementById("n3"),
       s3sub=document.getElementById("s3sub"), codeBox=document.getElementById("codeBox");
-  function save(){ try{ localStorage.setItem("xires_gate", JSON.stringify(done)); }catch(e){} }
+  function save(){ try{ localStorage.setItem("xires_gate_v2", JSON.stringify(done)); }catch(e){} }
+  function codeText(){ try{ return atob(CODE_B64); }catch(e){ return ""; } }
   function paint(){
-    if(done[1]){ c1.classList.add("done"); n1.textContent="\u2713"; st1.textContent="Step 1 complete"; }
-    if(done[2]){ c2.classList.add("done"); n2.textContent="\u2713"; st2.textContent="Step 2 complete"; }
+    if(done[1]){ c1.classList.add("done"); n1.textContent="\u2713"; st1.textContent="Step 1 complete"; document.getElementById("b1").textContent="Done"; document.getElementById("b1").style.pointerEvents=""; }
+    if(done[2]){ c2.classList.add("done"); n2.textContent="\u2713"; st2.textContent="Step 2 complete"; document.getElementById("b2").textContent="Done"; document.getElementById("b2").style.pointerEvents=""; }
     var ok = done[1] && done[2];
     if(ok){
       c3.classList.remove("locked"); n3.textContent="\u2713"; s3sub.textContent="Unlocked - copy your loadstring below.";
       b3.disabled=false; b3.textContent="Get Script"; codeBox.classList.add("show");
+      var codeEl = document.getElementById("code");
+      if(!codeEl.textContent) codeEl.textContent = codeText();
     }
   }
-  function startStep(n, btn, st){
-    if(done[n]) return;
-    if(timers[n]) return;
-    var left = WAIT;
-    btn.textContent = "Verify in " + left + "s...";
-    btn.style.pointerEvents = "none";
-    st.textContent = "Complete the step in the new tab - unlocking in " + left + "s...";
-    timers[n] = setInterval(function(){
-      left--;
-      if(left > 0){ btn.textContent = "Verify in " + left + "s..."; st.textContent = "Complete the step in the new tab - unlocking in " + left + "s..."; return; }
-      clearInterval(timers[n]); timers[n] = null;
-      done[n] = true; save();
-      btn.style.pointerEvents = ""; btn.textContent = "Done";
-      paint();
-    }, 1000);
+  function label(n){ return n === 1 ? "Open YouTube" : "Join Discord"; }
+  function complete(n, btn, st){
+    delete pending[n]; done[n] = true; save();
+    btn.style.pointerEvents = ""; btn.textContent = "Done"; paint();
   }
-  document.getElementById("b1").addEventListener("click", function(){ startStep(1, this, st1); });
-  document.getElementById("b2").addEventListener("click", function(){ startStep(2, this, st2); });
+  function armStep(n, btn, st){
+    if(done[n] || pending[n]) return;
+    var now = performance.now();
+    pending[n] = {away:0, last:now, started:now};
+    btn.textContent = "Waiting for you in the new tab...";
+    btn.style.pointerEvents = "none";
+    st.textContent = "Complete the step in the new tab, then come back. Verifying...";
+  }
+  setInterval(function(){
+    var now = performance.now();
+    var away = document.hidden || !document.hasFocus();
+    for(var n=1;n<=2;n++){
+      var p = pending[n]; if(!p) continue;
+      var dt = now - p.last; p.last = now;
+      if(away) p.away += dt;
+      var btn = document.getElementById("b"+n), st = document.getElementById("st"+n);
+      if(p.away >= WAIT_MS){ complete(n, btn, st); continue; }
+      var left = Math.ceil((WAIT_MS - p.away) / 1000);
+      if(away){
+        btn.textContent = "Verifying in " + left + "s...";
+        st.textContent = "Stay on the step in the new tab - " + left + "s left.";
+      } else if(p.away > 0){
+        btn.textContent = "Waiting in the new tab... " + left + "s";
+        st.textContent = "Go back to the " + (n===1 ? "YouTube channel" : "Discord invite") + " tab - " + left + "s left to verify.";
+      } else if(now - p.started > 3500){
+        delete pending[n];
+        btn.style.pointerEvents = ""; btn.textContent = label(n);
+        st.textContent = "Open the new tab and stay there for 8 seconds to verify.";
+      }
+    }
+  }, 200);
+  document.getElementById("b1").addEventListener("click", function(){ armStep(1, this, st1); });
+  document.getElementById("b2").addEventListener("click", function(){ armStep(2, this, st2); });
   b3.addEventListener("click", function(){
     if(b3.disabled) return;
     codeBox.classList.add("show");
@@ -136,7 +160,7 @@
   document.getElementById("copy").addEventListener("click", function(){
     var txt = document.getElementById("code").textContent;
     var ok = document.getElementById("ok");
-    function doneCopy(){ ok.textContent = "Copied! Paste it in your executor."; setTimeout(function(){ ok.textContent=""; }, 2600); }
+    function doneCopy(){ ok.textContent="Copied! Paste it in your executor."; setTimeout(function(){ ok.textContent=""; }, 2600); }
     try {
       if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).then(doneCopy, fallback); }
       else fallback();
